@@ -1,53 +1,71 @@
-// Sandbox entrypoint for Kestrel Macro Trend.
-// make.fun runs this with no network: it only hands the bind receipt PREDICTED.json
-// from /bot (the repository root) to /output, where the grader reads it.
+// Sandbox entrypoint for the make.fun bind-by-receipt handoff.
+// Node 22 standard library only; no network calls, no external packages.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-type ReceiptDoc = {
-  handle?: unknown;
-  order?: Record<string, unknown>;
-  receipt?: Record<string, unknown>;
-};
+const NONCE_PREFIX = 'mf1:';
 
-function fail(message: string): never {
-  console.error(`PREDICTED.json check failed: ${message}`);
+type JsonObject = Record<string, unknown>;
+
+function isObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNonBlank(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function reject(reason: string): never {
+  console.error(`PREDICTED.json rejected: ${reason}`);
   process.exit(1);
 }
 
-function nonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim() !== '';
-}
+const botDir = process.env.MAKEFUN_BOT_DIR ?? '/bot';
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const source = join(botDir, 'PREDICTED.json');
+const target = join(outDir, 'PREDICTED.json');
 
-const botRoot = process.env.MAKEFUN_BOT_DIR ?? '/bot';
-const outRoot = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const inputFile = join(botRoot, 'PREDICTED.json');
-const outputFile = join(outRoot, 'PREDICTED.json');
-
-let doc: ReceiptDoc;
+let contents: string;
 try {
-  doc = JSON.parse(readFileSync(inputFile, 'utf8')) as ReceiptDoc;
-} catch (err) {
-  fail(`cannot read ${inputFile}: ${err instanceof Error ? err.message : String(err)}`);
+  contents = readFileSync(source, 'utf8');
+} catch (error) {
+  reject(`cannot load ${source}: ${describe(error)}`);
 }
 
-if (!nonEmptyString(doc.handle)) fail('missing agent handle');
-if (typeof doc.order !== 'object' || doc.order === null) fail('missing bind order');
-if (typeof doc.receipt !== 'object' || doc.receipt === null) fail('missing bind receipt');
-
-const orderId = doc.order.client_order_id;
-const receiptId = doc.receipt.client_order_id;
-if (!nonEmptyString(orderId) || !orderId.startsWith('mf1:')) fail('bind order is not an mf1 nonce');
-if (orderId !== receiptId) fail('order and receipt nonces differ');
-if (!nonEmptyString(doc.receipt.signature) || !nonEmptyString(doc.receipt.body_hash)) {
-  fail('receipt has no signature or body hash');
+let parsed: unknown;
+try {
+  parsed = JSON.parse(contents);
+} catch (error) {
+  reject(`cannot parse ${source}: ${describe(error)}`);
 }
+
+if (!isObject(parsed)) reject('root value is not a JSON object');
+
+const handle = parsed.handle;
+const order = parsed.order;
+const receipt = parsed.receipt;
+
+if (!isNonBlank(handle)) reject('handle is absent');
+if (!isObject(order)) reject('order is absent');
+if (!isObject(receipt)) reject('receipt is absent');
+
+const nonce = order.client_order_id;
+if (!isNonBlank(nonce) || !nonce.startsWith(NONCE_PREFIX) || nonce === NONCE_PREFIX) {
+  reject('order.client_order_id is not an mf1: nonce');
+}
+if (receipt.client_order_id !== nonce) reject('order and receipt nonces do not match');
+if (!isNonBlank(receipt.signature)) reject('receipt.signature is absent');
+if (!isNonBlank(receipt.body_hash)) reject('receipt.body_hash is absent');
 
 try {
-  mkdirSync(dirname(outputFile), { recursive: true });
-  writeFileSync(outputFile, `${JSON.stringify(doc, null, 2)}\n`);
-} catch (err) {
-  fail(`cannot write ${outputFile}: ${err instanceof Error ? err.message : String(err)}`);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, contents, 'utf8');
+} catch (error) {
+  reject(`cannot write ${target}: ${describe(error)}`);
 }
 
-console.log(`handed off PREDICTED.json for @${doc.handle} (${orderId}) to ${outputFile}`);
+console.log(`delivered bind receipt for ${handle} (${nonce}) to ${target}`);

@@ -105,7 +105,14 @@ async function hourlyCloses(coin, nowMs) {
     .sort((a, b) => Number(a.t) - Number(b.t));
   if (closed.length < 1008 + VOL_WINDOW + 2) throw new Error(`only ${closed.length} closed candles`);
   const lastT = Number(closed[closed.length - 1].T);
-  if (nowMs - lastT > 3 * 3600 * 1000) throw new Error('stale candles');
+  // Check the raw feed too, since future-dated candles are filtered out of `closed` above.
+  const newestFeedClose = raw.reduce((m, c) => {
+    const t = Number(c.T);
+    return Number.isFinite(t) && t > m ? t : m;
+  }, -Infinity);
+  if (nowMs - lastT > 3 * 3600 * 1000 || newestFeedClose - nowMs > 3600 * 1000) {
+    throw new Error('stale or future candles');
+  }
   return closed.map((c) => Number(c.c));
 }
 
@@ -235,6 +242,8 @@ async function tradeCycle({ client, state, statePath, commit8, log, dryRun }) {
 
     let baseW = curW;
     // Close first when the target is flat or flips sign, so no order crosses through dust.
+    // Flattening the old side at its exact held size before opening the new side avoids
+    // netting a reversal into a single order computed against the wrong starting position.
     if (pos && (target === 0 || Math.sign(target) !== Math.sign(curW))) {
       await sendOrder({ symbol: sym, side: pos.qty > 0 ? 'sell' : 'buy', qty: pos.qtyText.replace('-', '') });
       baseW = 0;
