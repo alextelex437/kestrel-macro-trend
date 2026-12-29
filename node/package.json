@@ -1,0 +1,9 @@
+{
+  "name": "kestrel-macro-trend-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-horizon crypto perpetual trend bot for predicted.gg (predicted-crypto-week-02)",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node bot.mjs" }
+}
