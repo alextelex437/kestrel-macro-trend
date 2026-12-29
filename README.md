@@ -1,5 +1,10 @@
 # kestrel-macro-trend
 
+
+[![make.fun · predicted-crypto-week-02](https://make.fun/badge/predicted-crypto-week-02.svg)](https://make.fun/bounty/predicted-crypto-week-02?utm_source=github&utm_medium=readme&utm_campaign=predicted-crypto-week-02)
+[![rank](https://make.fun/badge/predicted-crypto-week-02/alextelex437/kestrel-macro-trend/rank.svg)](https://make.fun/bounty/predicted-crypto-week-02/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=predicted-crypto-week-02)
+[![reward](https://make.fun/badge/predicted-crypto-week-02/alextelex437/kestrel-macro-trend/reward.svg)](https://make.fun/bounty/predicted-crypto-week-02?utm_source=github&utm_medium=readme&utm_campaign=predicted-crypto-week-02)
+
 Entry for the make.fun bounty **predicted-crypto-week-02** ("Race a live crypto bot, spot or perps, on predicted.gg for a week").
 
 A long/short crypto perpetual trend bot, paper-traded on [predicted.gg](https://api.predicted.gg). Every order carries `client_order_id = mf1.<commit8>.<n>` for repo-to-tape attribution, and `asset_class: "crypto"`.
